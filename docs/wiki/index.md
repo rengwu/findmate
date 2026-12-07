@@ -1,0 +1,34 @@
+---
+title: findmate
+updated: 2026-12-08
+---
+# findmate
+
+A lightweight, file-based job-search system: private records plus portable skills and a small CLI, driven by any agent (ChatGPT/Codex app, Claude Code, terminal agents with a browser tool).
+
+## Start here
+
+- [Design](design.md): accepted shape, records, CLI, skills and approval.
+- [Decisions](decisions/index.md)
+
+## Research
+
+- [Prior systems](research/2026-12-08-prior-systems.md)
+- [Job source probe and recommended defaults](research/2026-12-08-sources.md)
+- [Project discovery and terminal browser](research/2026-12-08-harnesses.md)
+- [findajob migration inventory](research/2026-12-08-findajob-inventory.md)
+- [Brief 1 verification run](verification/runs/2026-12-08-research.md)
+
+## Build
+
+Briefs for the implementor, in order:
+
+- [Brief 1: Research](build/01-research.md): live sources, harness discovery, browser CLI, findajob inventory.
+
+Planned, written in full when the previous brief's findings are in:
+
+2. **Skeleton and records:** `AGENTS.md`, skill discovery layout for Codex, Claude Code and opencode, `bin/findmate` with frontmatter parsing, `add`, `ls`, `claim`/`release`, `approve`, `check`; `node --test` with fictional data.
+3. **CV:** LaTeX-look HTML template matching the current CV, bundled Latin Modern font, `findmate cv` through headless Chromium, scanner-readability check (text order and extraction).
+4. **Search:** `data/sources.md`, feed/API/ATS connectors from werk, concurrent fetch, criteria filter, dedupe, `leads/`; the `search` skill with free browser use and claim-based parallel judgment.
+5. **Apply:** the `apply` skill (form and email packets, check → submit → verify → receipt), and the Fungi batch review form.
+6. **Profile and migration:** the `profile` skill; import findajob's profile, preferences and history into `data/`; master CV from the current CV.
