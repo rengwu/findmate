@@ -14,6 +14,11 @@ test('headings, paragraph breaks, emphasis and row order', () => {
   assert.equal(markdownToHtml('2 * 3 and an **unclosed phrase'), '<p>2 * 3 and an **unclosed phrase</p>');
 });
 
+test('hard hyphens stay literal inside unbroken words in prose and link labels', () => {
+  assert.equal(markdownToHtml('**Well-tested** data | [peer-to-peer](https://example.org/peer-to-peer)'),
+    '<p class="pair"><span><strong><span class="compound">Well-tested</span></strong> data</span><span><a href="https://example.org/peer-to-peer"><span class="compound">peer-to-peer</span></a></span></p>');
+});
+
 test('links protect literal pipes, preserve visible labels and escape URLs', () => {
   const result = markdownToHtml('**[Field | Notes](https://example.org/a(b)?q=x|y&a=z)** | *Details*');
   assert.equal(result, '<p class="pair"><span><strong><a href="https://example.org/a(b)?q=x|y&amp;a=z">Field | Notes</a></strong></span><span><em>Details</em></span></p>');

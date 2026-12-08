@@ -138,7 +138,7 @@ test('filtering, duplicate identities, interrupted publication and concurrent se
   assert.equal((await run('add', '--company', 'OLD STUDIO', '--title', 'Developer', '--url', 'https://jobs.example/existing?x=1')).status, 0);
   fs.writeFileSync(path.join(dir, 'sources.md'), '---\ninclude: ENGINEER, developer\nexclude: sales\nmax_age_days: 1\n---\nIgnore this prose\n- rss ' + base + '/fail\n- rss ' + base + '/ok\n');
   const seenFile = path.join(dir, 'seen');
-  fs.writeFileSync(seenFile, 'https://jobs.example/seen');
+  fs.writeFileSync(seenFile, 'https://jobs.example/Seen');
   const leadsDir = path.join(dir, 'leads');
   const runs = await Promise.all([run('search'), run('search')]);
   for (const r of runs) {
@@ -152,7 +152,7 @@ test('filtering, duplicate identities, interrupted publication and concurrent se
   assert.deepEqual(output.map(l => l.company), ['Keep', 'Undated']);
   assert.equal(output[1].posted, null);
   const ledger = fs.readFileSync(seenFile, 'utf8');
-  assert.deepEqual(ledger.trimEnd().split('\n'), ['seen', 'keep', 'undated'].map(s => 'https://jobs.example/' + s));
+  assert.deepEqual(ledger.trimEnd().split('\n'), ['Seen', 'keep', 'undated'].map(s => 'https://jobs.example/' + s));
   items.reverse();
   const again = await run('search');
   assert.match(again.out, /\(0 new\)/);

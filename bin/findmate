@@ -109,11 +109,11 @@ function jobs() {
 }
 
 function normalizedUrl(raw) {
-  if (!URL.canParse(raw)) return raw.trim();
+  if (!URL.canParse(raw)) return raw.trim().toLowerCase();
   const url = new URL(raw);
   url.search = '';
   url.hash = '';
-  return url.href.replace(/\/+$/, '');
+  return url.href.replace(/\/+$/, '').toLowerCase();
 }
 
 function roleKey({ company, title }) {

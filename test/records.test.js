@@ -69,6 +69,14 @@ test('add refuses both identities, suffixes distinct collisions and lists curren
   assert.equal(passed(await run('ls', '--status', 'ready')), '');
 });
 
+test('add recognizes the same ATS posting under a differently cased board and employer label', async t => {
+  const { run } = fixture(t);
+  const posting = 'https://board.example/ExampleWorks/27f9e751-8e32-44fa-adb6-a1d9bae3c279';
+  const id = passed(await run('add', '--company', 'Example Works', '--title', 'Designer', '--url', posting));
+  refused(await run('add', '--company', 'exampleworks', '--title', 'Designer', '--url', posting.toLowerCase()), new RegExp(id));
+  assert.equal(passed(await run('ls')).split('\n').length, 1);
+});
+
 test('concurrent distinct IDs with the same URL produce only one job', async t => {
   const { run } = fixture(t);
   const results = await Promise.all([run(...example), run('add', '--company', 'Different', '--title', 'Editor', '--url', 'https://roles.example/a')]);
@@ -163,7 +171,8 @@ test('other applied or uncertain jobs block by either identity rule', async t =>
   const other = path.join(folder, '../historical');
   fs.mkdirSync(other);
   const job = fs.readFileSync(file, 'utf8');
-  fs.writeFileSync(path.join(other, 'job.md'), job.replace('status: approved', 'status: applied').replace('Example Works', 'Other Name'));
+  fs.writeFileSync(path.join(other, 'job.md'), job.replace('status: approved', 'status: applied')
+    .replace('Example Works', 'Other Name').replace('https://roles.example/a/', 'https://roles.example/A/'));
   refused(await run('check', id), /Duplicate applied job: historical/);
   fs.writeFileSync(path.join(other, 'job.md'), job.replace('status: approved', 'status: uncertain').replace('https://roles.example/a/', 'https://roles.example/other/'));
   refused(await run('check', id), /Duplicate uncertain job: historical/);
