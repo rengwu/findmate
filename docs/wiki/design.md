@@ -56,12 +56,13 @@ Only what must be exact or fast gets a command; everything else is an agent edit
 
 | Command | Does |
 | --- | --- |
-| `findmate search` | Fetch every enabled source concurrently, normalize, apply the hard criteria, drop known duplicates, write `leads/<run>.jsonl`, print a summary. |
-| `findmate add <url\|lead>` | Create a job folder; refuse a duplicate by URL, ATS ID or company + title. |
+| `findmate add --company C --title T --url U` | Create a job folder; refuse a duplicate by normalized URL or company + title. |
 | `findmate ls [--status S]` | List jobs from the folders. |
 | `findmate claim <key>` / `release <key>` | Atomic claim file so parallel sessions split work without collisions. Replaces findajob's SQLite registry. |
 | `findmate cv <file.md>` | Markdown → HTML template → PDF through headless Chromium. The default template reproduces a LaTeX résumé look and must produce extractable, correctly ordered text for resume scanners. |
-| `findmate approve <job> --quote "…"` | Record approval with SHA-256 of `packet.md` and the attached CV. |
+| `findmate approve <job> --quote "…" [--hash H]` | Record approval with SHA-256 of `packet.md` and its attachments; `--hash` binds it to the packet the user was shown. |
+| `findmate search` | Fetch every source in `sources.md` concurrently (bounded pages), filter by title words and age, drop known jobs and `seen` URLs, write `leads/<time>.jsonl`, then append to `seen`. |
+| `findmate review [job…]` | Print a grill-form input showing each ready packet verbatim with its hash, for approval in a Fungi form. |
 | `findmate check <job>` | Run immediately before the final submit or send: status `approved`, hashes unchanged, no `receipt.md`, no other applied job with the same identity. On success sets `submitting`; non-zero exit blocks submission. |
 
 ## Skills

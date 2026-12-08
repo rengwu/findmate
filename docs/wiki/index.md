@@ -29,6 +29,6 @@ Planned, written in full when the previous brief's findings are in:
 
 2. [Brief 2: Skeleton and records](build/02-skeleton.md): `AGENTS.md`, `bin/findmate` with `add`, `ls`, `claim`/`release`, `approve`, `check`; `node --test` with fictional data. [Verification run](verification/runs/2026-12-08-skeleton.md)
 3. [Brief 3: CV](build/03-cv.md): LaTeX-look HTML template matching the current CV, bundled Latin Modern, `findmate cv` through headless Chromium, the `cv` skill, scanner-readability check. [Verification run](verification/runs/2026-12-08-cv.md)
-4. [Brief 4: Search](build/04-search.md): `data/sources.md`, ported feed/API/ATS normalizers, concurrent `findmate search` with filters, dedupe and `seen`; the `search` skill with free browser use and claim-based parallel work.
-5. **Apply:** the `apply` skill (form and email packets, check → submit → verify → receipt), and the Fungi batch review form.
+4. [Brief 4: Search](build/04-search.md): `data/sources.md`, ported feed/API/ATS normalizers, concurrent `findmate search` with filters, dedupe and `seen`; the `search` skill with free browser use and claim-based parallel work. [Verification run](verification/runs/2026-12-08-search.md)
+5. [Brief 5: Apply](build/05-apply.md): `packet.md` format, `findmate review` for Fungi approval, the `apply` skill (prepare, present, submit once, receipt), end to end against a local fictional form.
 6. **Profile and migration:** the `profile` skill; import findajob's profile, preferences and history into `data/`; master CV from the current CV.

@@ -2,7 +2,7 @@
 title: Brief 5: Apply
 section: Build
 updated: 2026-12-08
-status: Draft
+status: Sent
 ---
 # Brief 5: Apply
 

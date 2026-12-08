@@ -16,6 +16,7 @@ const help = `Usage: bin/findmate <command>
   release <key> --session S                      Release your claim
   approve <job> --quote "…" [--hash H]             Record approval of a ready packet
   check <job>                                    Verify approval and set submitting
+  search                                         Collect new leads from sources.md
   cv <file.md> [--out PATH]                      Render a CV to PDF
   help                                           Show this help
 
@@ -113,10 +114,13 @@ function normalizedUrl(raw) {
   return url.href.replace(/\/+$/, '');
 }
 
+function roleKey({ company, title }) {
+  return company && title && JSON.stringify([company.trim().toLowerCase(), title.trim().toLowerCase()]);
+}
+
 function sameIdentity(a, b) {
-  const folded = value => value?.trim().toLowerCase();
-  return Boolean((a.url && b.url && normalizedUrl(a.url) === normalizedUrl(b.url)) ||
-    (a.company && a.title && folded(a.company) === folded(b.company) && folded(a.title) === folded(b.title)));
+  const role = roleKey(a);
+  return Boolean((a.url && b.url && normalizedUrl(a.url) === normalizedUrl(b.url)) || (role && role === roleKey(b)));
 }
 
 function add({ company, title, url }, extras) {
@@ -219,8 +223,46 @@ function gate(command, id, options) {
   replaceFile(job.file, formatRecord(job.fields, job.body));
 }
 
-function main([command = 'help', ...args]) {
-  const flags = { help: [], cv: ['out'], ls: ['status'], add: ['company', 'title', 'url'], claim: ['session'],
+function publishLeads(sources) {
+  const dir = path.join(root, 'leads'), seenFile = path.join(root, 'seen');
+  fs.mkdirSync(dir, { recursive: true });
+  const ledger = fs.existsSync(seenFile) ? fs.readFileSync(seenFile, 'utf8') : '';
+  const urls = new Set(ledger.split(/\r?\n/).filter(Boolean).map(normalizedUrl));
+  const roles = new Set();
+  for (const { fields } of jobs()) {
+    if (fields.url) urls.add(normalizedUrl(fields.url));
+    if (roleKey(fields)) roles.add(roleKey(fields));
+  }
+  // A known URL can identify a second feed's copy even when the copy arrives first.
+  for (const { leads } of sources) {
+    for (const lead of leads) {
+      if (urls.has(normalizedUrl(lead.url)) && roleKey(lead)) roles.add(roleKey(lead));
+    }
+  }
+  const leads = [];
+  for (const result of sources) {
+    for (const lead of result.leads) {
+      const url = normalizedUrl(lead.url), role = roleKey(lead);
+      if (urls.has(url) || (role && roles.has(role))) continue;
+      urls.add(url);
+      if (role) roles.add(role);
+      result.added++;
+      leads.push(lead);
+    }
+  }
+  let stamp = Date.now();
+  let file;
+  do { file = path.join(dir, new Date(stamp++).toISOString().replaceAll(':', '-') + '.jsonl'); } while (fs.existsSync(file));
+  replaceFile(file, leads.map(lead => JSON.stringify(lead) + '\n').join(''));
+  if (leads.length) {
+    const separator = ledger && !ledger.endsWith('\n') ? '\n' : '';
+    fs.appendFileSync(seenFile, separator + leads.map(lead => normalizedUrl(lead.url) + '\n').join(''), { mode: 0o600 });
+  }
+  return { file, count: leads.length };
+}
+
+async function main([command = 'help', ...args]) {
+  const flags = { help: [], search: [], cv: ['out'], ls: ['status'], add: ['company', 'title', 'url'], claim: ['session'],
     release: ['session'], approve: ['quote', 'hash'], check: [] };
   if (!Object.hasOwn(flags, command)) fail('Unknown command: ' + command);
   const options = Object.fromEntries(flags[command].map(key => [key, { type: 'string' }]));
@@ -233,6 +275,17 @@ function main([command = 'help', ...args]) {
   if (command !== 'add' && positionals.length !== Number(single)) fail('Invalid arguments. Run bin/findmate help.');
   if (command === 'help') return console.log(help);
   if (command === 'cv') return console.log(require('../lib/cv').renderCv(positionals[0], values.out));
+  if (command === 'search') {
+    const sources = await require('../lib/search').collect(readRecord(path.join(root, 'sources.md')));
+    const { file, count } = withLock(() => publishLeads(sources));
+    for (const source of sources) {
+      const error = source.error ? ', error: ' + source.error : '';
+      console.log(source.source + ': ' + source.count + ' fetched, ' + source.added + ' new' + error);
+    }
+    console.log(file + ' (' + count + ' new)');
+    if (sources.every(source => source.error) && !sources.some(source => source.count)) process.exitCode = 1;
+    return;
+  }
   if (command === 'ls') {
     for (const { id, fields } of jobs()) {
       if (!values.status || fields.status === values.status) console.log([id, fields.status, fields.company, fields.title].join('\t'));
@@ -246,5 +299,4 @@ function main([command = 'help', ...args]) {
   });
 }
 
-try { main(process.argv.slice(2)); }
-catch (error) { console.error(error.message); process.exitCode = 1; }
+main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });

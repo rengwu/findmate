@@ -23,5 +23,5 @@ findmate keeps a job search in local files. Agents use the same private records 
 | --- | --- | --- |
 | Establish facts and preferences | profile | Added in a later brief |
 | Prepare a CV | [cv](.agents/skills/cv/SKILL.md) | Available |
-| Find and shortlist jobs | search | Added in a later brief |
+| Find and shortlist jobs | [search](.agents/skills/search/SKILL.md) | Available |
 | Prepare and submit packets | apply | Added in a later brief |
