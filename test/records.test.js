@@ -31,6 +31,15 @@ function refused(result, ...matches) {
   for (const match of matches) assert.match(result.err, match);
 }
 
+async function shownHash(run, id) {
+  const question = JSON.parse(passed(await run('review', id))).questions[0];
+  return /^Review hash: ([a-f0-9]{64})$/m.exec(question.context)[1];
+}
+
+async function approveReviewed(run, id, quote = 'Approve') {
+  passed(await run('approve', id, '--quote', quote, '--hash', await shownHash(run, id)));
+}
+
 async function ready(t) {
   const { root, run } = fixture(t);
   const id = passed(await run(...example, 'custom=keep: this=value  '));
@@ -83,15 +92,20 @@ test('one concurrent claim wins, only its holder can release, and keys stay in c
   assert.equal(fs.existsSync(path.join(root, 'escape')), false);
 });
 
-test('approval requires ready, a packet and the supplied hash', async t => {
+test('approval requires ready, a packet and the displayed review hash', async t => {
   const { run, id, folder, file, packet } = await ready(t);
   const args = ['approve', id, '--quote', 'Approve this packet'];
   const original = fs.readFileSync(file, 'utf8');
+  const shown = await shownHash(run, id);
+  refused(await run(...args), /--hash/);
+  refused(await run(...args, '--hash', '  '), /--hash/);
+  assert.equal(fs.existsSync(path.join(folder, 'approval.md')), false);
+  assert.equal(fs.readFileSync(file, 'utf8'), original);
   fs.writeFileSync(file, original.replace('status: ready', 'status: shortlisted'));
-  refused(await run(...args), /Expected ready/);
+  refused(await run(...args, '--hash', shown), /Expected ready/);
   fs.writeFileSync(file, original);
   fs.unlinkSync(path.join(folder, 'packet.md'));
-  refused(await run(...args), /packet.md/);
+  refused(await run(...args, '--hash', shown), /packet.md/);
   fs.writeFileSync(path.join(folder, 'packet.md'), packet);
   refused(await run(...args, '--hash', '0'.repeat(64)), /--hash/);
   assert.equal(fs.existsSync(path.join(folder, 'approval.md')), false);
@@ -102,7 +116,7 @@ test('approve preserves record content, binds exact bytes and check passes only 
   const { run, id, folder, file, body, packet } = await ready(t);
   const digest = createHash('sha256').update(packet).digest('hex');
   const quote = 'Approve this packet.\nInclude both attachments.';
-  passed(await run('approve', id, '--quote', quote, '--hash', digest));
+  await approveReviewed(run, id, quote);
   const approval = fs.readFileSync(path.join(folder, 'approval.md'), 'utf8');
   assert.ok(approval.endsWith(quote));
   assert.ok(approval.includes(digest));
@@ -119,7 +133,7 @@ test('approve preserves record content, binds exact bytes and check passes only 
 
 test('check reports each failed condition in a single run and keeps the job intact', async t => {
   const { run, id, folder, file, root } = await ready(t);
-  passed(await run('approve', id, '--quote', 'Approve'));
+  await approveReviewed(run, id);
   fs.appendFileSync(path.join(folder, 'packet.md'), ' ');
   fs.appendFileSync(path.join(folder, 'documents/work.pdf'), Buffer.from([1]));
   fs.unlinkSync(path.join(folder, 'extra.txt'));
@@ -136,7 +150,7 @@ test('check reports each failed condition in a single run and keeps the job inta
 for (const altered of ['packet.md', 'extra.txt', 'documents/work.pdf', 'receipt.md']) {
   test(altered + ' on its own blocks submission', async t => {
     const { run, id, folder, file } = await ready(t);
-    passed(await run('approve', id, '--quote', 'Approve'));
+    await approveReviewed(run, id);
     fs.appendFileSync(path.join(folder, altered), 'x');
     refused(await run('check', id), new RegExp(altered));
     assert.match(fs.readFileSync(file, 'utf8'), /status: approved/);
@@ -145,7 +159,7 @@ for (const altered of ['packet.md', 'extra.txt', 'documents/work.pdf', 'receipt.
 
 test('other applied or uncertain jobs block by either identity rule', async t => {
   const { run, id, folder, file } = await ready(t);
-  passed(await run('approve', id, '--quote', 'Approve'));
+  await approveReviewed(run, id);
   const other = path.join(folder, '../historical');
   fs.mkdirSync(other);
   const job = fs.readFileSync(file, 'utf8');
@@ -157,7 +171,7 @@ test('other applied or uncertain jobs block by either identity rule', async t =>
 
 test('simultaneous checks allow one submission across duplicate job folders', async t => {
   const { run, id, folder } = await ready(t);
-  passed(await run('approve', id, '--quote', 'Approve'));
+  await approveReviewed(run, id);
   const duplicate = 'legacy-job';
   fs.cpSync(folder, path.join(folder, '..', duplicate), { recursive: true });
   const attempts = await Promise.all([run('check', id), run('check', duplicate)]);
@@ -169,16 +183,17 @@ test('attachment paths must resolve inside the job', async t => {
   const { run, id, folder, root } = await ready(t);
   fs.writeFileSync(path.join(root, 'outside'), 'outside');
   fs.symlinkSync('../../outside', path.join(folder, 'link'));
+  const shown = await shownHash(run, id);
   for (const attachment of ['../../outside', 'link', path.join(root, 'outside')]) {
     fs.writeFileSync(path.join(folder, 'packet.md'), '---\nattachments: ' + attachment + '\n---\nDraft');
-    refused(await run('approve', id, '--quote', 'Approve'), /relative attachment|outside job folder/);
+    refused(await run('approve', id, '--quote', 'Approve', '--hash', shown), /relative attachment|outside job folder/);
   }
 });
 
 test('a packet without attachments can pass once, including concurrent checks on the same job', async t => {
   const { run, id, folder } = await ready(t);
   fs.writeFileSync(path.join(folder, 'packet.md'), '---\nattachments:\n---\nSend this answer.\n');
-  passed(await run('approve', id, '--quote', 'Approve the answer'));
+  await approveReviewed(run, id, 'Approve the answer');
   const attempts = await Promise.all([run('check', id), run('check', id)]);
   assert.deepEqual(attempts.map(r => r.code).sort(), [0, 1]);
   refused(attempts.find(r => r.code === 1), /found submitting/);
@@ -194,7 +209,7 @@ test('incomplete folders are skipped by ls, add and check', async t => {
   const file = path.join(folder, 'job.md');
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('status: shortlisted', 'status: ready'));
   fs.writeFileSync(path.join(folder, 'packet.md'), 'Fictional packet');
-  passed(await run('approve', id, '--quote', 'Approve this packet'));
+  await approveReviewed(run, id, 'Approve this packet');
   passed(await run('check', id));
   assert.deepEqual(fs.readdirSync(incomplete), []);
 });
@@ -209,7 +224,7 @@ test('invalid stored URLs use trimmed text for identity while add requires a val
   refused(await run('add', '--company', 'New Works', '--title', 'Tester', '--url', 'invalid input'), /url/i);
 
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^url: .*$/m, 'url: legacy vacancy'));
-  passed(await run('approve', id, '--quote', 'Approve'));
+  await approveReviewed(run, id);
   const historical = path.join(legacy, 'job.md');
   fs.writeFileSync(historical, record.replace('status: closed', 'status: applied'));
   refused(await run('check', id), /Duplicate applied job: legacy/);
@@ -221,4 +236,68 @@ test('a malformed job reports the file and the frontmatter error', async t => {
   const { run, id, file } = await ready(t);
   fs.writeFileSync(file, '---\nurl: first\nurl: second\n---\n');
   refused(await run('ls'), new RegExp('jobs/' + id + '/job\\.md: Repeated frontmatter key: url'));
+});
+
+test('review shows exact packets, produces one approval choice and binds attachments before approval', async t => {
+  const { run, id, folder, root } = await ready(t);
+  const raw = '\uFEFF---\r\nchannel: form\r\ndestination: http://127.0.0.1/apply\r\nattachments: extra.txt\r\n---\r\n## Answer\r\n~~~~~\r\n<script>example</script>  \r\n## Blank\r\n';
+  fs.writeFileSync(path.join(folder, 'packet.md'), raw);
+  const email = passed(await run('add', '--company', 'Fictional Studio', '--title', 'Writer', '--url', 'https://jobs.example/mail'));
+  const emailFolder = path.join(root, 'jobs', email);
+  const emailJob = path.join(emailFolder, 'job.md');
+  const message = '---\nchannel: email\ndestination: hr@studio.example\nsubject: Writing role\ncc: editor@studio.example\n---\nHello,\n\nHere is my note.';
+  fs.writeFileSync(path.join(emailFolder, 'packet.md'), message);
+  refused(await run('review', email), /expected ready/);
+  assert.deepEqual(JSON.parse(passed(await run('review'))).questions.map(q => q.id), [id]);
+  fs.writeFileSync(emailJob, fs.readFileSync(emailJob, 'utf8').replace('status: shortlisted', 'status: ready'));
+
+  const questions = JSON.parse(passed(await run('review', email, id))).questions;
+  assert.deepEqual(questions.map(q => q.id), [email, id]);
+  const digest = value => createHash('sha256').update(value).digest('hex');
+  const fileHash = digest(fs.readFileSync(path.join(folder, 'extra.txt')));
+  const formHash = digest(JSON.stringify({ 'packet.md': digest(raw), 'extra.txt': fileHash }));
+  const emailHash = digest(JSON.stringify({ 'packet.md': digest(message) }));
+  for (const [q, packet, hash] of [[questions[0], message, emailHash], [questions[1], raw, formHash]]) {
+    assert.deepEqual(q.options, [{ id: 'approve', label: 'Approve' }]);
+    assert.ok(q.context.startsWith('Review hash: ' + hash + '\n'));
+    assert.ok(q.context.includes(digest(packet) + '  packet.md'));
+    assert.ok(q.context.includes('\npacket.md\n' + packet + '\n'));
+  }
+  assert.ok(questions[1].context.includes(fileHash + '  extra.txt'));
+  assert.ok(questions[1].context.endsWith('\n~~~~~~'));
+  refused(await run('approve', email, '--quote', 'Approve email', '--hash', digest(message)), /--hash/);
+  passed(await run('approve', email, '--quote', 'Approve email', '--hash', emailHash));
+  fs.appendFileSync(path.join(folder, 'extra.txt'), 'x');
+  refused(await run('approve', id, '--quote', 'Approve form', '--hash', formHash), /--hash/);
+  assert.equal(fs.existsSync(path.join(folder, 'approval.md')), false);
+  fs.unlinkSync(path.join(folder, 'extra.txt'));
+  refused(await run('review', id), /extra\.txt/);
+});
+
+test('ASCII job IDs preserve names, handle empty slugs and work as literal form IDs', async t => {
+  const { root, run } = fixture(t);
+  refused(await run('review'), /No ready packets/);
+  const entries = [['Café', 'Éditor', 'cafe--editor'], ['東京', '研究', 'job'], ['京', '設計', 'job-2']];
+  for (const [company, title, id] of entries) {
+    assert.equal(passed(await run('add', '--company', company, '--title', title, '--url', 'https://fixture.example/' + id)), id);
+    const file = path.join(root, 'jobs', id, 'job.md');
+    const record = fs.readFileSync(file, 'utf8');
+    assert.ok(record.includes('company: ' + company + '\ntitle: ' + title));
+    fs.writeFileSync(file, record.replace('status: shortlisted', 'status: ready'));
+    fs.writeFileSync(path.join(path.dirname(file), 'packet.md'), 'Fictional draft.');
+  }
+  assert.deepEqual(JSON.parse(passed(await run('review'))).questions.map(q => q.id), entries.map(row => row[2]));
+});
+
+const assembler = path.resolve(__dirname, '../../jstack/skills/grill-form/scripts/assemble.mjs');
+test('installed grill-form assembler accepts the review output verbatim', { skip: !fs.existsSync(assembler) }, async t => {
+  const { root, run } = await ready(t);
+  const input = path.join(root, 'questions.json');
+  const spec = passed(await run('review'));
+  fs.writeFileSync(input, spec);
+  const { stdout } = await require('node:util').promisify(execFile)(process.execPath, [assembler, '--input', input]);
+  const bundle = JSON.parse(stdout);
+  t.after(() => fs.rmSync(bundle.directory, { recursive: true, force: true }));
+  assert.equal(fs.readFileSync(bundle.input, 'utf8'), spec);
+  assert.ok(fs.statSync(bundle.html).size > 0);
 });

@@ -40,7 +40,7 @@ data/
   sources.md         enabled feeds/APIs, watched company ATS boards, search queries
   leads/<run>.jsonl  raw search output, one file per run
   seen               normalized URLs of leads search has already shown
-  jobs/<company>--<role>/
+  jobs/<company>--<role>/   ASCII slug; real names stay in frontmatter
     job.md           listing snapshot, status, fit notes, eligibility uncertainties
     cv.md, cv.pdf    tailored CV when the role warrants it
     packet.md        exact outgoing answers, destination, attachment
@@ -60,9 +60,9 @@ Only what must be exact or fast gets a command; everything else is an agent edit
 | `findmate ls [--status S]` | List jobs from the folders. |
 | `findmate claim <key>` / `release <key>` | Atomic claim file so parallel sessions split work without collisions. Replaces findajob's SQLite registry. |
 | `findmate cv <file.md>` | Markdown → HTML template → PDF through headless Chromium. The default template reproduces a LaTeX résumé look and must produce extractable, correctly ordered text for resume scanners. |
-| `findmate approve <job> --quote "…" [--hash H]` | Record approval with SHA-256 of `packet.md` and its attachments; `--hash` binds it to the packet the user was shown. |
+| `findmate approve <job> --quote "…" --hash H` | Record approval only when the required review hash matches the current packet and attachment hashes. Use the hash shown by `review` in the presentation the user approved. |
 | `findmate search` | Fetch every source in `sources.md` concurrently (bounded pages), filter by title words and age, drop known jobs and `seen` URLs, write `leads/<time>.jsonl`, then append to `seen`. |
-| `findmate review [job…]` | Print a grill-form input showing each ready packet verbatim with its hash, for approval in a Fungi form. |
+| `findmate review [job…]` | Print a grill-form input showing each ready packet verbatim with its review hash; used for Fungi approval and as the hash source for chat approval. |
 | `findmate check <job>` | Run immediately before the final submit or send: status `approved`, hashes unchanged, no `receipt.md`, no other applied job with the same identity. On success sets `submitting`; non-zero exit blocks submission. |
 
 ## Skills

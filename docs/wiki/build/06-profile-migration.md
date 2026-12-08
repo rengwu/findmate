@@ -2,7 +2,7 @@
 title: Brief 6: Profile and migration
 section: Build
 updated: 2026-12-08
-status: Draft
+status: Sent
 ---
 # Brief 6: Profile and migration
 
@@ -29,10 +29,10 @@ Rules: build from what's supplied before asking; ask only for what's missing; ne
 
 ### Migration (run once, against the user's real data)
 
-A one-time job, not a command: work through it directly or with a throwaway script outside the repo. `../findajob` stays read-only.
+A one-time job, not a command: work through it directly or with a throwaway script outside the repo. `../findajob` stays read-only. Record the snapshot time and the SHA-256 of `state/job-search.json` in the run, so later findajob activity is detectable.
 
 1. `data/` becomes its own local git repository (no remote), so profile and record history is kept. Commit the migration as its first commit.
-2. Profile: from `state/job-search.json` (candidate facts, corrections, preferences), `profile/project-evidence.json` and the dated rules in findajob's `AGENTS.md`, write `profile.md`, `preferences.md` and `answers.md`; copy the original CV and the evidence JSON into `profile/sources/`.
+2. Profile: from `state/job-search.json` (candidate facts, corrections, preferences), `profile/project-evidence.json` and the dated rules in findajob's `AGENTS.md`, write `profile.md`, `preferences.md` and `answers.md`; copy the original CV and the evidence JSON into `profile/sources/`. `preferences.md` also gets the user's target markets and the boards to browse for them (the market-specific starting points from the [source probe](../research/2026-12-08-sources.md), which the search skill now reads from here).
 3. CV: `data/cv/master.md` from the current CV's content, rendered with `bin/findmate cv`. Compare it with the original PDF page by page and fix differences.
 4. Jobs: one folder per role among the 178, using the inventory's dispositions. Applied → `applied`, with `receipt.md` summarising the evidence and pointing to the archive files (absolute paths into `../findajob`). Manual → `manual`, keeping the evidence level. Excluded or closed → `closed`, `skipped` or `ineligible`, with the reason. Researched → `shortlisted`, with the open questions. Ready (3) → `preparing`, with a note to rebuild `packet.md` from the archived review and re-verify before presenting. The identity case → `uncertain`, which blocks any submission until reconciled. Keep legacy IDs and aliases in frontmatter for duplicate checks.
 5. Ledger-only leads and exclusions: their URLs go into `data/seen`; employer-level exclusions become notes in `preferences.md` only if they're durable rules.

@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
+const { isUtf8 } = require('node:buffer');
 const { parseArgs } = require('node:util');
 
 const root = path.resolve(process.env.FINDMATE_DATA || path.join(__dirname, '../data'));
@@ -14,14 +15,15 @@ const help = `Usage: bin/findmate <command>
   ls [--status S]                                List ID, status, company and title
   claim <key> --session S                        Reserve a job or an agreed key
   release <key> --session S                      Release your claim
-  approve <job> --quote "…" [--hash H]             Record approval of a ready packet
+  review [job…]                                  Show ready packets and their review hashes
+  approve <job> --quote "…" --hash H             Record approval of a ready packet
   check <job>                                    Verify approval and set submitting
   search                                         Collect new leads from sources.md
   cv <file.md> [--out PATH]                      Render a CV to PDF
   help                                           Show this help
 
 packet.md may list attachments in a comma-separated attachments: frontmatter field.
-Paths are relative to the job folder. H is the SHA-256 of the exact packet.md bytes.
+Paths are relative to the job folder. H is the review hash shown by review for the packet and its attachments.
 Statuses: shortlisted, preparing, ready, approved, submitting, applied, uncertain,
 manual, skipped, closed, ineligible, interviewing, rejected, offer.
 Exit 0 means success. Exit 1 means invalid input, a refused operation or an I/O error.`;
@@ -40,8 +42,8 @@ function readRecord(file) {
 
 function parseRecord(text) {
   const fields = Object.create(null);
-  if (!/^---\r?\n/.test(text)) return { fields, body: text };
-  const header = /^---\r?\n((?:[^\n]*\n)*?)---(?:\r?\n|$)/.exec(text);
+  if (!/^\uFEFF?---\r?\n/.test(text)) return { fields, body: text };
+  const header = /^\uFEFF?---\r?\n((?:[^\n]*\n)*?)---(?:\r?\n|$)/.exec(text);
   if (!header) fail('Unclosed frontmatter');
   for (const line of header[1].split(/\r?\n/).filter(Boolean)) {
     const match = /^([^:\s][^:]*?):[ \t]?(.*)$/.exec(line);
@@ -134,8 +136,9 @@ function add({ company, title, url }, extras) {
   const existing = jobs().find(job => sameIdentity(fields, job.fields));
   if (existing) fail('Already recorded: ' + existing.id);
   const slug = value => value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
-    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'job';
-  const base = slug(company) + '--' + slug(title);
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const parts = [slug(company), slug(title)];
+  const base = parts.some(Boolean) ? parts.map(part => part || 'job').join('--') : 'job';
   let id = base;
   for (let suffix = 2; fs.existsSync(path.join(jobsDir, id)); suffix++) id = base + '-' + suffix;
   fs.mkdirSync(jobsDir, { recursive: true });
@@ -164,14 +167,18 @@ function claim(command, key, session) {
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-function packetHashes(folder, problems) {
+const reviewHash = hashes => sha256(JSON.stringify(hashes));
+
+function readPacket(folder, problems) {
   const hashes = Object.create(null);
   const packet = readRecord(path.join(folder, 'packet.md'));
+  if (!isUtf8(packet.bytes)) fail('packet.md must be UTF-8');
   hashes['packet.md'] = sha256(packet.bytes);
   const { attachments } = packet.fields;
-  if (!attachments?.trim()) return hashes;
+  const names = attachments?.trim() ? attachments.split(',').map(name => name.trim()) : [];
   const base = fs.realpathSync(folder);
-  for (const name of attachments.split(',').map(value => value.trim())) {
+  for (const name of names) {
+    if (Object.hasOwn(hashes, name)) continue;
     try {
       if (!name || path.isAbsolute(name)) fail('Expected a relative attachment filename');
       const file = fs.realpathSync(path.resolve(base, name));
@@ -180,7 +187,26 @@ function packetHashes(folder, problems) {
       hashes[name] = sha256(fs.readFileSync(file));
     } catch (error) { problems.push(name + ': ' + error.message); }
   }
-  return hashes;
+  return { bytes: packet.bytes, hashes };
+}
+
+function review(ids) {
+  const selected = ids.length ? [...new Set(ids)].map(id => readJob(safeKey(id))) : jobs().filter(job => job.fields.status === 'ready');
+  if (!selected.length) fail('No ready packets to review.');
+  const questions = selected.map(({ id, fields, file }) => {
+    if (fields.status !== 'ready') fail(id + ': expected ready, found ' + fields.status);
+    if (!/^[a-z0-9][a-z0-9_-]*$/i.test(id) || id === 'other') fail('Invalid grill-form job ID: ' + id);
+    const problems = [];
+    const { bytes, hashes } = readPacket(path.dirname(file), problems);
+    if (problems.length) fail(id + ': ' + problems.join('\n'));
+    const files = Object.entries(hashes).map(([name, digest]) => digest + '  ' + name).join('\n');
+    const literal = files + '\n\npacket.md\n' + bytes.toString('utf8');
+    const longest = (literal.match(/~+/g) || []).reduce((n, run) => Math.max(n, run.length), 2);
+    const fence = '~'.repeat(longest + 1);
+    return { id, prompt: 'Approve ' + id + '?', context: 'Review hash: ' + reviewHash(hashes) + '\n\n' +
+      fence + '\n' + literal + '\n' + fence, options: [{ id: 'approve', label: 'Approve' }] };
+  });
+  console.log(JSON.stringify({ projectName: 'findmate', title: 'Review application packets', questions }, null, 2));
 }
 
 function gate(command, id, options) {
@@ -192,10 +218,10 @@ function gate(command, id, options) {
   const problems = [];
   if (job.fields.status !== expected) problems.push('Expected ' + expected + ', found ' + job.fields.status);
   let hashes;
-  try { hashes = packetHashes(folder, problems); } catch (error) { problems.push(error.message); }
+  try { hashes = readPacket(folder, problems).hashes; } catch (error) { problems.push(error.message); }
 
   if (approving) {
-    if (options.hash !== undefined && options.hash.toLowerCase() !== hashes?.['packet.md']) problems.push('Packet differs from --hash');
+    if (!hashes || options.hash.toLowerCase() !== reviewHash(hashes)) problems.push('Review hash differs from --hash');
   } else {
     if (fs.lstatSync(path.join(folder, 'receipt.md'), { throwIfNoEntry: false })) problems.push('receipt.md exists');
     try {
@@ -262,15 +288,16 @@ function publishLeads(sources) {
 }
 
 async function main([command = 'help', ...args]) {
-  const flags = { help: [], search: [], cv: ['out'], ls: ['status'], add: ['company', 'title', 'url'], claim: ['session'],
+  const flags = { help: [], review: [], search: [], cv: ['out'], ls: ['status'], add: ['company', 'title', 'url'], claim: ['session'],
     release: ['session'], approve: ['quote', 'hash'], check: [] };
   if (!Object.hasOwn(flags, command)) fail('Unknown command: ' + command);
   const options = Object.fromEntries(flags[command].map(key => [key, { type: 'string' }]));
   const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
   for (const key of flags[command]) {
-    if (values[key] === undefined && ['hash', 'status', 'out'].includes(key)) continue;
+    if (values[key] === undefined && ['status', 'out'].includes(key)) continue;
     if (!values[key]?.trim()) fail('Expected --' + key + ' with a value');
   }
+  if (command === 'review') return review(positionals);
   const single = ['cv', 'claim', 'release', 'approve', 'check'].includes(command);
   if (command !== 'add' && positionals.length !== Number(single)) fail('Invalid arguments. Run bin/findmate help.');
   if (command === 'help') return console.log(help);
