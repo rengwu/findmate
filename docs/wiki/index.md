@@ -10,6 +10,7 @@ A lightweight, file-based job-search system: private records plus portable skill
 
 - [Design](design.md): accepted shape, records, CLI, skills and approval.
 - [Decisions](decisions/index.md)
+- [Open questions](open-questions.md)
 
 ## Research
 
@@ -25,7 +26,7 @@ Briefs for the implementor, in order:
 
 - [Brief 1: Research](build/01-research.md): live sources, harness discovery, browser CLI, findajob inventory.
 
-Planned, written in full when the previous brief's findings are in:
+All six briefs are complete and committed:
 
 2. [Brief 2: Skeleton and records](build/02-skeleton.md): `AGENTS.md`, `bin/findmate` with `add`, `ls`, `claim`/`release`, `approve`, `check`; `node --test` with fictional data. [Verification run](verification/runs/2026-12-08-skeleton.md)
 3. [Brief 3: CV](build/03-cv.md): LaTeX-look HTML template matching the current CV, bundled Latin Modern, `findmate cv` through headless Chromium, the `cv` skill, scanner-readability check. [Verification run](verification/runs/2026-12-08-cv.md)
