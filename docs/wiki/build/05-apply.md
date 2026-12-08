@@ -24,7 +24,7 @@ Frontmatter: `channel` (`form` or `email`), `destination` (application URL or em
 
 Prints a grill-form input (JSON) for the given jobs, or every `ready` job: one question per packet, with its id as the question id, the packet text verbatim, attachments with their hashes, and the packet hash in the context, and one option, "Approve". Notes carry revisions. This is the only new command: it guarantees the form shows the hashed file exactly. Rendering and collecting stay with the jstack grill-form skill and Fungi when the harness has them.
 
-### `apply` skill: `.agents/skills/apply/SKILL.md`
+### Apply skill in `skills/apply/SKILL.md`
 
 - **Prepare** (no approval needed): claim the job; open the live listing and form read-only to capture the exact fields, options and destination; draft answers from `data/profile/` (reusable answers from `answers.md`) and `preferences.md`; ask the user only for what the profile can't answer, such as salary for this job (per their preferences) or a role-specific personal question; render the CV (tailored copy when warranted); write `packet.md`; set `ready`; release the claim.
 - **Present**: show complete ready packets. In chat: packet text and its hash. With Fungi: `bin/findmate review` → grill-form. Record each approval with `bin/findmate approve <job> --quote "…" --hash <shown hash>`. Revisions mean editing and presenting again.

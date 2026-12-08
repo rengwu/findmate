@@ -16,7 +16,7 @@ FM-lean, FM-audience, FM-data, FM-format, FM-findajob, FM-werk. Evidence: [finda
 
 ## Behavior
 
-### `profile` skill: `.agents/skills/profile/SKILL.md`
+### Profile skill in `skills/profile/SKILL.md`
 
 Adapt werk's profile rules to plain files:
 

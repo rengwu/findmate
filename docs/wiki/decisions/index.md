@@ -29,3 +29,4 @@ Accepted decisions with their source. The [design](../design.md) describes how t
 | FM-tracking | After applying, statuses (`interviewing`, `rejected`, `offer`) and notes only. | Round 2, #17 |
 | FM-findajob | Import the profile, preferences and full application history (for duplicate prevention); `../findajob` stays as a read-only archive. | Round 2, #18 |
 | FM-werk | findmate supersedes werk for the user's own search; reuse its source list and profile rules; werk is left untouched. | Round 2, #19 |
+| FM-skills-visible | Skills live in a visible top-level `skills/` folder; `.agents/skills` and `.claude/skills` are relative symlinks to it so Codex, opencode and Claude Code still discover them. Supersedes the post-Brief-1 choice of a real `.agents/skills/`. User: “why are the findmate skills outside of the findmate folder? relocate them into findmate folder itself. it should be self-contained.” | User, 2026-12-08 |

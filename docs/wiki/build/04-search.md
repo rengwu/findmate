@@ -40,7 +40,7 @@ Types: `rss` (RSS and Atom, tolerant of the malformed XML seen in the probe), `h
 - Write the survivors to `data/leads/<UTC timestamp>.jsonl` and append their identities to `data/seen` (one normalized URL per line), so the next run shows only new leads. Unjudged leads stay recoverable from their leads file. There is no skip command.
 - Print one line per source (count or error), then the leads file path and total.
 
-### `search` skill: `.agents/skills/search/SKILL.md`
+### Search skill in `skills/search/SKILL.md`
 
 - Read `data/profile/` (criteria, authorization, exclusions) and `data/sources.md`. Run `bin/findmate search`. Judge each lead against the profile, open the official listing to confirm it is live, where it hires and how to apply, and `bin/findmate add` the ones worth preparing, with fit notes and open eligibility questions in the job.md body.
 - Beyond the feeds, use the browser freely: public job boards (the probe's starting list for the user's markets), company careers pages, ATS boards, web search. Add companies worth watching to `data/sources.md` as `ashby`/`greenhouse`/`lever` lines.

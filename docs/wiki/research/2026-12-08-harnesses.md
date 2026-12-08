@@ -17,7 +17,9 @@ All three tools can share the same project instructions and skill bodies. On the
 | Claude desktop, local Code session | Uses the Claude Code engine and project memory for the selected folder. | Anthropic documents shared CLI and desktop settings and skills. The desktop interface was not exercised. [Desktop and CLI configuration](https://code.claude.com/docs/en/desktop) |
 | OpenCode, current v2 documentation | Reads `AGENTS.md` through the project tree and falls back to `CLAUDE.md` per directory. A link between the two loads once. | Recognizes `.opencode/skills`, `.claude/skills` and `.agents/skills`. Its user locations include `~/.config/opencode/skills`, `~/.claude/skills` and `~/.agents/skills`. The upstream scanner change reports tests of symlinked skill files and cycles. Local execution and a whole-root symlink were untested because this machine has no `opencode` command on PATH. [Instructions](https://opencode.ai/docs/instructions/), [skills](https://opencode.ai/docs/skills/) and [upstream scanner verification](https://github.com/anomalyco/opencode/pull/55597) |
 
-## Smallest shared layout
+## Brief 1 layout recommendation
+
+Findmate adopted the alternative tested below. The files live in `skills/`, and both harness paths link to it. [Current layout](../design.md)
 
 Store the real skill collection at a path OpenCode and Codex both document. Expose the same directory to Claude and to anyone opening the proposed top-level `skills/` path. This takes two relative symlinks regardless of the number of skills.
 

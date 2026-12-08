@@ -5,7 +5,7 @@ findmate keeps a job search in local files. Agents use the same private records 
 ## Layout
 
 - `data/` holds the private profile, CVs, leads and job folders. Each `data/jobs/<id>/job.md` records the job’s identity and status. Its packet, approval, attachments and receipt live alongside it.
-- `.agents/skills/` holds project skills as they land. `docs/wiki/` holds the development records.
+- `skills/` holds the four project skills. `docs/wiki/` holds the development records.
 - Run `bin/findmate help` for commands.
 
 ## Working rules
@@ -21,7 +21,7 @@ findmate keeps a job search in local files. Agents use the same private records 
 
 | Task | Skill | Availability |
 | --- | --- | --- |
-| Establish facts and preferences | [profile](.agents/skills/profile/SKILL.md) | Available |
-| Prepare a CV | [cv](.agents/skills/cv/SKILL.md) | Available |
-| Find and shortlist jobs | [search](.agents/skills/search/SKILL.md) | Available |
-| Prepare and submit packets | [apply](.agents/skills/apply/SKILL.md) | Available |
+| Establish facts and preferences | [profile](skills/profile/SKILL.md) | Available |
+| Prepare a CV | [cv](skills/cv/SKILL.md) | Available |
+| Find and shortlist jobs | [search](skills/search/SKILL.md) | Available |
+| Prepare and submit packets | [apply](skills/apply/SKILL.md) | Available |

@@ -16,14 +16,15 @@ findmate is a folder any agent can open. It does not run its own agent and needs
 findmate/
   AGENTS.md          entry point for every harness: rules and a task → skill table
   CLAUDE.md          @AGENTS.md
-  .agents/skills/    portable Agent Skills (SKILL.md): profile/ cv/ search/ apply/
-  .claude/skills  -> ../.agents/skills
+  skills/            portable Agent Skills (SKILL.md): profile/ cv/ search/ apply/
+  .agents/skills  -> ../skills   (Codex, opencode)
+  .claude/skills  -> ../skills   (Claude Code)
   bin/findmate       one zero-dependency Node CLI for the mechanical parts
   data/              private records, gitignored (optionally its own private git repo)
   docs/wiki/         development wiki: decisions, design, briefs
 ```
 
-Codex (CLI and ChatGPT app) and opencode discover `.agents/skills`, Claude Code discovers `.claude/skills`, and all three read `AGENTS.md` ([harness research](research/2026-12-08-harnesses.md)). The skills hold judgment: what to ask, what counts as evidence, how to tailor, how to submit safely. The CLI holds the parts that must be exact or fast: fetching sources in parallel, deduplicating, hashing, approval checks and PDF rendering. Every harness can read files and run a command, so the same workflow works from the ChatGPT app (Codex), the Claude Code app and terminal agents.
+The skills live in the visible `skills/` folder ([FM-skills-visible](decisions/index.md)). Codex (CLI and ChatGPT app) and opencode discover them through the `.agents/skills` link, Claude Code through `.claude/skills`, and all three read `AGENTS.md` ([harness research](research/2026-12-08-harnesses.md)). The skills hold judgment: what to ask, what counts as evidence, how to tailor, how to submit safely. The CLI holds the parts that must be exact or fast: fetching sources in parallel, deduplicating, hashing, approval checks and PDF rendering. Every harness can read files and run a command, so the same workflow works from the ChatGPT app (Codex), the Claude Code app and terminal agents.
 
 ## Records
 
