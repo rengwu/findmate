@@ -1,0 +1,248 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHash, randomUUID } = require('node:crypto');
+const { parseArgs } = require('node:util');
+
+const root = path.resolve(process.env.FINDMATE_DATA || path.join(__dirname, '../data'));
+const jobsDir = path.join(root, 'jobs');
+const help = `Usage: bin/findmate <command>
+
+  add --company C --title T --url U [key=value…]   Shortlist a job
+  ls [--status S]                                List ID, status, company and title
+  claim <key> --session S                        Reserve a job or an agreed key
+  release <key> --session S                      Release your claim
+  approve <job> --quote "…" [--hash H]             Record approval of a ready packet
+  check <job>                                    Verify approval and set submitting
+  help                                           Show this help
+
+packet.md may list attachments in a comma-separated attachments: frontmatter field.
+Paths are relative to the job folder. H is the SHA-256 of the exact packet.md bytes.
+Statuses: shortlisted, preparing, ready, approved, submitting, applied, uncertain,
+manual, skipped, closed, ineligible, interviewing, rejected, offer.
+Exit 0 means success. Exit 1 means invalid input, a refused operation or an I/O error.`;
+
+function fail(message) { throw new Error(message); }
+
+function readRecord(file) {
+  try {
+    const bytes = fs.readFileSync(file);
+    return { ...parseRecord(bytes.toString('utf8')), bytes };
+  } catch (error) {
+    if (!error.path) error.message = path.relative(root, file) + ': ' + error.message;
+    throw error;
+  }
+}
+
+function parseRecord(text) {
+  const fields = Object.create(null);
+  if (!/^---\r?\n/.test(text)) return { fields, body: text };
+  const header = /^---\r?\n((?:[^\n]*\n)*?)---(?:\r?\n|$)/.exec(text);
+  if (!header) fail('Unclosed frontmatter');
+  for (const line of header[1].split(/\r?\n/).filter(Boolean)) {
+    const match = /^([^:\s][^:]*?):[ \t]?(.*)$/.exec(line);
+    if (!match) fail('Invalid frontmatter line: ' + line);
+    const key = match[1].trimEnd();
+    if (Object.hasOwn(fields, key)) fail('Repeated frontmatter key: ' + key);
+    fields[key] = match[2];
+  }
+  return { fields, body: text.slice(header[0].length) };
+}
+
+function formatRecord(fields, body = '') {
+  const lines = Object.entries(fields).map(([key, value]) => {
+    if (!key.trim() || /[:\r\n]/.test(key) || /[\r\n]/.test(value)) fail('Invalid frontmatter field: ' + key);
+    return key + ': ' + value;
+  });
+  return ['---', ...lines, '---', body].join('\n');
+}
+
+function replaceFile(file, text) {
+  const temp = path.join(path.dirname(file), '.tmp-' + randomUUID());
+  try {
+    fs.writeFileSync(temp, text, { flag: 'wx', mode: 0o600 });
+    fs.renameSync(temp, file);
+  } finally { fs.rmSync(temp, { force: true }); }
+}
+
+// Serialize the identity scan and the write, including across different job folders.
+function withLock(action) {
+  fs.mkdirSync(root, { recursive: true });
+  const lock = path.join(root, '.findmate.lock');
+  const deadline = Date.now() + 3000;
+  const sleeper = new Int32Array(new SharedArrayBuffer(4));
+  while (true) {
+    try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); break; }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (Date.now() >= deadline) fail('Busy: ' + lock + '. If its owner has stopped, remove that file.');
+      Atomics.wait(sleeper, 0, 0, 20);
+    }
+  }
+  try { return action(); } finally { fs.unlinkSync(lock); }
+}
+
+function safeKey(key) {
+  if (!/^[\p{L}\p{N}_-][\p{L}\p{N}_.:-]*$/u.test(key)) fail('Unsafe key: ' + key);
+  return key;
+}
+
+function readJob(id) {
+  const file = path.join(jobsDir, id, 'job.md');
+  return { id, file, ...readRecord(file) };
+}
+
+function jobs() {
+  if (!fs.existsSync(jobsDir)) return [];
+  return fs.readdirSync(jobsDir, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
+    .map(entry => entry.name).sort().flatMap(id => {
+      try { return readJob(id); }
+      catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+    });
+}
+
+function normalizedUrl(raw) {
+  if (!URL.canParse(raw)) return raw.trim();
+  const url = new URL(raw);
+  url.search = '';
+  url.hash = '';
+  return url.href.replace(/\/+$/, '');
+}
+
+function sameIdentity(a, b) {
+  const folded = value => value?.trim().toLowerCase();
+  return Boolean((a.url && b.url && normalizedUrl(a.url) === normalizedUrl(b.url)) ||
+    (a.company && a.title && folded(a.company) === folded(b.company) && folded(a.title) === folded(b.title)));
+}
+
+function add({ company, title, url }, extras) {
+  if (!URL.canParse(url)) fail('Invalid --url: ' + url);
+  const fields = { company, title, url, status: 'shortlisted', added: new Date().toISOString().slice(0, 10) };
+  for (const extra of extras) {
+    const match = /^([^=:\s]+)=(.*)$/u.exec(extra);
+    if (!match || Object.hasOwn(fields, match[1]) || match[1] === '__proto__') fail('Invalid or repeated field: ' + extra);
+    fields[match[1]] = match[2];
+  }
+  const existing = jobs().find(job => sameIdentity(fields, job.fields));
+  if (existing) fail('Already recorded: ' + existing.id);
+  const slug = value => value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'job';
+  const base = slug(company) + '--' + slug(title);
+  let id = base;
+  for (let suffix = 2; fs.existsSync(path.join(jobsDir, id)); suffix++) id = base + '-' + suffix;
+  fs.mkdirSync(jobsDir, { recursive: true });
+  const temp = fs.mkdtempSync(path.join(jobsDir, '.add-'));
+  try {
+    fs.writeFileSync(path.join(temp, 'job.md'), formatRecord(fields), { mode: 0o600 });
+    fs.renameSync(temp, path.join(jobsDir, id));
+  } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+  console.log(id);
+}
+
+function claim(command, key, session) {
+  const directory = path.join(root, 'claims');
+  const file = path.join(directory, safeKey(key));
+  if (command === 'claim') {
+    fs.mkdirSync(directory, { recursive: true });
+    try {
+      fs.writeFileSync(file, formatRecord({ session, time: new Date().toISOString() }), { flag: 'wx' });
+      return;
+    } catch (error) { if (error.code !== 'EEXIST') throw error; }
+  }
+  const holder = readRecord(file).fields.session;
+  if (command === 'claim' || holder !== session) fail(key + ' is held by ' + holder);
+  fs.unlinkSync(file);
+}
+
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function packetHashes(folder, problems) {
+  const hashes = Object.create(null);
+  const packet = readRecord(path.join(folder, 'packet.md'));
+  hashes['packet.md'] = sha256(packet.bytes);
+  const { attachments } = packet.fields;
+  if (!attachments?.trim()) return hashes;
+  const base = fs.realpathSync(folder);
+  for (const name of attachments.split(',').map(value => value.trim())) {
+    try {
+      if (!name || path.isAbsolute(name)) fail('Expected a relative attachment filename');
+      const file = fs.realpathSync(path.resolve(base, name));
+      if (!file.startsWith(base + path.sep)) fail('Attachment outside job folder');
+      if (!fs.statSync(file).isFile()) fail('Expected a regular attachment file');
+      hashes[name] = sha256(fs.readFileSync(file));
+    } catch (error) { problems.push(name + ': ' + error.message); }
+  }
+  return hashes;
+}
+
+function gate(command, id, options) {
+  const job = readJob(safeKey(id));
+  const folder = path.dirname(job.file);
+  const approval = path.join(folder, 'approval.md');
+  const approving = command === 'approve';
+  const expected = approving ? 'ready' : 'approved';
+  const problems = [];
+  if (job.fields.status !== expected) problems.push('Expected ' + expected + ', found ' + job.fields.status);
+  let hashes;
+  try { hashes = packetHashes(folder, problems); } catch (error) { problems.push(error.message); }
+
+  if (approving) {
+    if (options.hash !== undefined && options.hash.toLowerCase() !== hashes?.['packet.md']) problems.push('Packet differs from --hash');
+  } else {
+    if (fs.lstatSync(path.join(folder, 'receipt.md'), { throwIfNoEntry: false })) problems.push('receipt.md exists');
+    try {
+      const record = readRecord(approval);
+      const approved = JSON.parse(record.fields.sha256);
+      if (!approved || typeof approved !== 'object' || Array.isArray(approved) || !Object.hasOwn(approved, 'packet.md'))
+        fail('Invalid approval.md hash list');
+      if (hashes) {
+        for (const name of new Set([...Object.keys(approved), ...Object.keys(hashes)])) {
+          if (approved[name] !== hashes[name]) problems.push('Hash mismatch: ' + name);
+        }
+      }
+    } catch (error) {
+      const name = path.relative(root, approval);
+      problems.push(error.message.includes(name) ? error.message : name + ': ' + error.message);
+    }
+    for (const other of jobs()) {
+      if (other.id !== id && ['applied', 'submitting', 'uncertain'].includes(other.fields.status) && sameIdentity(job.fields, other.fields))
+        problems.push('Duplicate ' + other.fields.status + ' job: ' + other.id);
+    }
+  }
+  if (problems.length) fail(problems.join('\n'));
+  if (approving) replaceFile(approval, formatRecord({ time: new Date().toISOString(), sha256: JSON.stringify(hashes) }, options.quote));
+  job.fields.status = approving ? 'approved' : 'submitting';
+  replaceFile(job.file, formatRecord(job.fields, job.body));
+}
+
+function main([command = 'help', ...args]) {
+  const flags = { help: [], ls: ['status'], add: ['company', 'title', 'url'], claim: ['session'],
+    release: ['session'], approve: ['quote', 'hash'], check: [] };
+  if (!Object.hasOwn(flags, command)) fail('Unknown command: ' + command);
+  const options = Object.fromEntries(flags[command].map(key => [key, { type: 'string' }]));
+  const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
+  for (const key of flags[command]) {
+    if (values[key] === undefined && ['hash', 'status'].includes(key)) continue;
+    if (!values[key]?.trim()) fail('Expected --' + key + ' with a value');
+  }
+  const single = ['claim', 'release', 'approve', 'check'].includes(command);
+  if (command !== 'add' && positionals.length !== Number(single)) fail('Invalid arguments. Run bin/findmate help.');
+  if (command === 'help') return console.log(help);
+  if (command === 'ls') {
+    for (const { id, fields } of jobs()) {
+      if (!values.status || fields.status === values.status) console.log([id, fields.status, fields.company, fields.title].join('\t'));
+    }
+    return;
+  }
+  withLock(() => {
+    if (command === 'add') return add(values, positionals);
+    if (command === 'claim' || command === 'release') return claim(command, positionals[0], values.session);
+    gate(command, positionals[0], values);
+  });
+}
+
+try { main(process.argv.slice(2)); }
+catch (error) { console.error(error.message); process.exitCode = 1; }

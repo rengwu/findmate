@@ -27,8 +27,8 @@ Briefs for the implementor, in order:
 
 Planned, written in full when the previous brief's findings are in:
 
-2. **Skeleton and records:** `AGENTS.md`, skill discovery layout for Codex, Claude Code and opencode, `bin/findmate` with frontmatter parsing, `add`, `ls`, `claim`/`release`, `approve`, `check`; `node --test` with fictional data.
-3. **CV:** LaTeX-look HTML template matching the current CV, bundled Latin Modern font, `findmate cv` through headless Chromium, scanner-readability check (text order and extraction).
+2. [Brief 2: Skeleton and records](build/02-skeleton.md): `AGENTS.md`, `bin/findmate` with `add`, `ls`, `claim`/`release`, `approve`, `check`; `node --test` with fictional data. [Verification run](verification/runs/2026-12-08-skeleton.md)
+3. [Brief 3: CV](build/03-cv.md): LaTeX-look HTML template matching the current CV, bundled Latin Modern, `findmate cv` through headless Chromium, the `cv` skill, scanner-readability check.
 4. **Search:** `data/sources.md`, feed/API/ATS connectors from werk, concurrent fetch, criteria filter, dedupe, `leads/`; the `search` skill with free browser use and claim-based parallel judgment.
 5. **Apply:** the `apply` skill (form and email packets, check → submit → verify → receipt), and the Fungi batch review form.
 6. **Profile and migration:** the `profile` skill; import findajob's profile, preferences and history into `data/`; master CV from the current CV.

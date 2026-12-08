@@ -16,14 +16,14 @@ findmate is a folder any agent can open. It does not run its own agent and needs
 findmate/
   AGENTS.md          entry point for every harness: rules and a task → skill table
   CLAUDE.md          @AGENTS.md
-  skills/            portable Agent Skills (SKILL.md), also linked as .agents/skills and .claude/skills
-    profile/  cv/  search/  apply/
+  .agents/skills/    portable Agent Skills (SKILL.md): profile/ cv/ search/ apply/
+  .claude/skills  -> ../.agents/skills
   bin/findmate       one zero-dependency Node CLI for the mechanical parts
   data/              private records, gitignored (optionally its own private git repo)
   docs/wiki/         development wiki: decisions, design, briefs
 ```
 
-The skills hold judgment: what to ask, what counts as evidence, how to tailor, how to submit safely. The CLI holds the parts that must be exact or fast: fetching sources in parallel, deduplicating, hashing, approval checks and PDF rendering. Every harness can read files and run a command, so the same workflow works from the ChatGPT app (Codex), the Claude Code app and terminal agents.
+Codex (CLI and ChatGPT app) and opencode discover `.agents/skills`, Claude Code discovers `.claude/skills`, and all three read `AGENTS.md` ([harness research](research/2026-12-08-harnesses.md)). The skills hold judgment: what to ask, what counts as evidence, how to tailor, how to submit safely. The CLI holds the parts that must be exact or fast: fetching sources in parallel, deduplicating, hashing, approval checks and PDF rendering. Every harness can read files and run a command, so the same workflow works from the ChatGPT app (Codex), the Claude Code app and terminal agents.
 
 ## Records
 
@@ -48,7 +48,7 @@ data/
     receipt.md       confirmation evidence, plus screenshots
 ```
 
-Statuses: `lead → shortlisted → preparing → ready → approved → applied`, plus `uncertain`, `manual`, `skipped`, `closed`, `ineligible`, and after applying `interviewing`, `rejected`, `offer`.
+Job statuses: `shortlisted → preparing → ready → approved → submitting → applied`, plus `uncertain`, `manual`, `skipped`, `closed`, `ineligible`, and after applying `interviewing`, `rejected`, `offer`. Leads that never become jobs stay in `leads/` and `seen.tsv`. `submitting` is set by `findmate check` immediately before the final submit, so a crash or unclear result can never lead to a blind second attempt: from `submitting` the only ways out are `applied` (confirmation seen), `approved` (provably never sent) or `uncertain`.
 
 ## CLI
 
@@ -62,7 +62,7 @@ Only what must be exact or fast gets a command; everything else is an agent edit
 | `findmate claim <key>` / `release <key>` | Atomic claim file so parallel sessions split work without collisions. Replaces findajob's SQLite registry. |
 | `findmate cv <file.md>` | Markdown → HTML template → PDF through headless Chromium. The default template reproduces a LaTeX résumé look and must produce extractable, correctly ordered text for resume scanners. |
 | `findmate approve <job> --quote "…"` | Record approval with SHA-256 of `packet.md` and the attached CV. |
-| `findmate check <job>` | Before submitting: hashes unchanged, no receipt, no other applied job with the same identity. Non-zero exit blocks submission. |
+| `findmate check <job>` | Run immediately before the final submit or send: status `approved`, hashes unchanged, no `receipt.md`, no other applied job with the same identity. On success sets `submitting`; non-zero exit blocks submission. |
 
 ## Skills
 
