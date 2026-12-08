@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:">
+<title>CV</title>
+<style>
+@font-face { font-family: LM; src: url(findmate-roman-regular.ttf); }
+@font-face { font-family: LM; font-weight: bold; src: url(findmate-roman-bold.ttf); }
+@font-face { font-family: LM; font-style: italic; src: url(findmate-roman-italic.ttf); }
+@font-face { font-family: LMcaps; src: url(findmate-roman-caps.ttf); }
+@page { size: A4; margin: 16mm 18mm 18mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: black; font: 11pt/12.8pt LM, serif; font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0; }
+h1 { margin: 0; font-size: 14.5pt; line-height: 16pt; }
+h1.pair > :last-child { font: 11pt LM, serif; }
+h2 { margin: 12pt 0 6pt; padding-bottom: 1pt; border-bottom: 0.4pt solid; font: 12pt/14pt LMcaps, serif; break-after: avoid; }
+p { margin: 0; orphans: 2; widows: 2; }
+p + p { margin-top: 3pt; }
+.pair { display: flex; align-items: baseline; justify-content: space-between; gap: 8pt; break-inside: avoid; }
+.pair > * { min-width: 0; overflow-wrap: anywhere; }
+.pair > :last-child { text-align: right; }
+.pair + .pair { margin-top: 0; }
+ul { margin: 0; padding-left: 11pt; list-style: disc; }
+li { margin: 4pt 0 0; }
+li::marker { font-size: 9pt; }
+li > .pair:first-child { break-after: avoid; }
+li > .pair:first-child > :last-child { font-size: 10pt; }
+li > .pair:has(+ .pair em) > :last-child { font-size: 11pt; }
+li > .pair:has(em) { font-size: 10pt; break-after: avoid; }
+li > p + p { margin-top: 0; }
+li ul { padding-left: 15pt; list-style: circle; }
+li li { margin-top: 2pt; }
+a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+</style>
+</head>
+<body><!--cv--></body>
+</html>

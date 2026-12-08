@@ -39,7 +39,7 @@ data/
   cv/master.md       master CV source → master.pdf
   sources.md         enabled feeds/APIs, watched company ATS boards, search queries
   leads/<run>.jsonl  raw search output, one file per run
-  seen.tsv           fingerprints of leads already skipped, with the reason
+  seen               normalized URLs of leads search has already shown
   jobs/<company>--<role>/
     job.md           listing snapshot, status, fit notes, eligibility uncertainties
     cv.md, cv.pdf    tailored CV when the role warrants it
@@ -48,7 +48,7 @@ data/
     receipt.md       confirmation evidence, plus screenshots
 ```
 
-Job statuses: `shortlisted → preparing → ready → approved → submitting → applied`, plus `uncertain`, `manual`, `skipped`, `closed`, `ineligible`, and after applying `interviewing`, `rejected`, `offer`. Leads that never become jobs stay in `leads/` and `seen.tsv`. `submitting` is set by `findmate check` immediately before the final submit, so a crash or unclear result can never lead to a blind second attempt: from `submitting` the only ways out are `applied` (confirmation seen), `approved` (provably never sent) or `uncertain`.
+Job statuses: `shortlisted → preparing → ready → approved → submitting → applied`, plus `uncertain`, `manual`, `skipped`, `closed`, `ineligible`, and after applying `interviewing`, `rejected`, `offer`. Leads that never become jobs stay in their `leads/` file; `seen` keeps them from reappearing. `submitting` is set by `findmate check` immediately before the final submit, so a crash or unclear result can never lead to a blind second attempt: from `submitting` the only ways out are `applied` (confirmation seen), `approved` (provably never sent) or `uncertain`.
 
 ## CLI
 

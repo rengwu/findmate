@@ -1,0 +1,63 @@
+Findmate Roman font manifest
+
+The four faces derive from the Latin Modern Roman 10-point optical designs by
+B. Jackowski and J. M. Nowacki, copyright 2003, 2009. The input fonts report
+version 2.004. Their GUST Font License accompanies these files in
+GUST-FONT-LICENSE.txt. The derived family and filenames have been renamed.
+
+Font distribution: https://ctan.org/pkg/lm
+Original OTF directory: https://mirrors.ctan.org/fonts/lm/fonts/opentype/public/lm/
+License: https://ctan.qno.de/fonts/lm/doc/fonts/lm/GUST-FONT-LICENSE.TXT
+
+Inputs from the werk Tectonic cache (SHA-256)
+102fe06c430a8b681b2bf6876b7cd967ae4d47b4b6b41d915eb7913b726d9fb1  lmroman10-bold.otf
+c1fce25075567bb8dbf2151658c3b442690041db17a2d49fc9e55905ea5b7169  lmroman10-italic.otf
+1aa18cfefa58132c52ce5de70db1fd1154201c19cd2b2cdaffba4906a33e6852  lmroman10-regular.otf
+1ab40332a969892c7ed6cb010193b5276ccef1da6798bcbd1a465fee23d29334  lmromancaps10-regular.otf
+
+Conversion, run once with Python 3 and FontTools 4.60.2. The command takes
+the input OTF directory and an existing output directory. It preserves the
+character maps, metrics and layout tables, and approximates cubic outlines
+with quadratic curves at a tolerance of one font unit (1/1000 em). The CLI
+embeds the resulting files directly. It requires no font conversion tools.
+
+python3 - ORIGINAL_OTF_DIR OUTPUT_DIR <<'PYTHON'
+from pathlib import Path
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
+import sys
+
+src, dest = map(Path, sys.argv[1:])
+for style in ('regular', 'bold', 'italic', 'caps'):
+    stem = 'lmromancaps10-regular' if style == 'caps' else 'lmroman10-' + style
+    font = TTFont(src / (stem + '.otf'), recalcTimestamp=False)
+    source = font.getGlyphSet()
+    outlines = {}
+    for name in font.getGlyphOrder():
+        pen = TTGlyphPen(None)
+        source[name].draw(Cu2QuPen(pen, max_err=1, reverse_direction=True))
+        outlines[name] = pen.glyph()
+    del font['CFF ']
+    font.sfntVersion = '\x00\x01\x00\x00'
+    builder = FontBuilder(font=font)
+    builder.isTTF = True
+    builder.setupMaxp()
+    builder.setupGlyf(outlines)
+    family = 'Findmate Roman Caps' if style == 'caps' else 'Findmate Roman'
+    weight = 'Regular' if style == 'caps' else style.title()
+    ps = family.replace(' ', '') + '-' + weight
+    names = {1: family, 2: weight, 3: 'findmate-1.' + ps, 4: family + ' ' + weight,
+             6: ps, 16: family, 17: weight, 18: family + ' ' + weight}
+    for record in font['name'].names:
+        if record.nameID in names:
+            record.string = names[record.nameID].encode(record.getEncoding())
+    font.save(dest / ('findmate-roman-' + style + '.ttf'))
+PYTHON
+
+Distributed files (SHA-256)
+63a8360b6bf3e0da80a67cdbb172766ce05e82475bfb5caa377d88a37b4b5425  findmate-roman-bold.ttf
+4230481c4b8eeb4c87fc7fc646927aa74c63253d8eb10121d9d4b032d669289d  findmate-roman-caps.ttf
+31a8a22a4659002060f32013e6cf6bdd1a91c05955d926d4cff920f5191570fa  findmate-roman-italic.ttf
+534a55acdff26a98f62ff6f2342066653f2e502fad4c2dbd2b989a1a9b72c9aa  findmate-roman-regular.ttf

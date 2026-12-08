@@ -16,6 +16,7 @@ const help = `Usage: bin/findmate <command>
   release <key> --session S                      Release your claim
   approve <job> --quote "…" [--hash H]             Record approval of a ready packet
   check <job>                                    Verify approval and set submitting
+  cv <file.md> [--out PATH]                      Render a CV to PDF
   help                                           Show this help
 
 packet.md may list attachments in a comma-separated attachments: frontmatter field.
@@ -219,18 +220,19 @@ function gate(command, id, options) {
 }
 
 function main([command = 'help', ...args]) {
-  const flags = { help: [], ls: ['status'], add: ['company', 'title', 'url'], claim: ['session'],
+  const flags = { help: [], cv: ['out'], ls: ['status'], add: ['company', 'title', 'url'], claim: ['session'],
     release: ['session'], approve: ['quote', 'hash'], check: [] };
   if (!Object.hasOwn(flags, command)) fail('Unknown command: ' + command);
   const options = Object.fromEntries(flags[command].map(key => [key, { type: 'string' }]));
   const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
   for (const key of flags[command]) {
-    if (values[key] === undefined && ['hash', 'status'].includes(key)) continue;
+    if (values[key] === undefined && ['hash', 'status', 'out'].includes(key)) continue;
     if (!values[key]?.trim()) fail('Expected --' + key + ' with a value');
   }
-  const single = ['claim', 'release', 'approve', 'check'].includes(command);
+  const single = ['cv', 'claim', 'release', 'approve', 'check'].includes(command);
   if (command !== 'add' && positionals.length !== Number(single)) fail('Invalid arguments. Run bin/findmate help.');
   if (command === 'help') return console.log(help);
+  if (command === 'cv') return console.log(require('../lib/cv').renderCv(positionals[0], values.out));
   if (command === 'ls') {
     for (const { id, fields } of jobs()) {
       if (!values.status || fields.status === values.status) console.log([id, fields.status, fields.company, fields.title].join('\t'));
